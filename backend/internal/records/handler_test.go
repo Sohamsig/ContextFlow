@@ -70,6 +70,12 @@ func TestSearchHandler(t *testing.T) {
 		wantError  string
 	}{
 		{
+			name:       "zero limit",
+			query:      "?q=payment&limit=0",
+			wantStatus: http.StatusBadRequest,
+			wantError:  "limit must be between 1 and 100",
+		},
+		{
 			name:       "successful search",
 			query:      "?q=payment",
 			wantStatus: http.StatusOK,

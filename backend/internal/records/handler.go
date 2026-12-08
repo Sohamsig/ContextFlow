@@ -84,6 +84,12 @@ func (h *Handler) search(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "limit must be a valid integer")
 			return
 		}
+
+		if limit == 0 {
+			writeError(w, http.StatusBadRequest, "limit must be between 1 and 100")
+			return
+		}
+
 		params.Limit = limit
 	}
 
