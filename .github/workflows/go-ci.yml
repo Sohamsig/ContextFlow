@@ -16,6 +16,24 @@ jobs:
     name: Backend Tests and Static Analysis
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: contextflow
+          POSTGRES_PASSWORD: contextflow
+          POSTGRES_DB: contextflow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U contextflow -d contextflow"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgres://contextflow:contextflow@localhost:5432/contextflow?sslmode=disable
+
     defaults:
       run:
         working-directory: backend
@@ -30,6 +48,16 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
 
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Apply database migrations
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/000001_create_sources_and_context_records.up.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/000002_add_context_search.up.sql
+
       - name: Check formatting
         run: |
           files=$(gofmt -l .)
@@ -39,7 +67,7 @@ jobs:
             exit 1
           fi
 
-      - name: Run tests
+      - name: Run tests including PostgreSQL integration tests
         run: go test ./... -count=1
 
       - name: Run go vet
