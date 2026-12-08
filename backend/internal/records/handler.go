@@ -7,40 +7,17 @@ import (
 	"io"
 	"net/http"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 )
 
-type recordRepository interface {
-	Upsert(
-		ctx context.Context,
-		sourceID string,
-		externalID string,
-		content string,
-		contentType string,
-		metadata json.RawMessage,
-	) (*Record, error)
-
-	GetByExternalID(
-		ctx context.Context,
-		sourceID string,
-		externalID string,
-	) (*Record, error)
-
-	Search(
-		ctx context.Context,
-		params SearchParams,
-	) ([]SearchResult, error)
-}
-
 type Handler struct {
-	repository recordRepository
+	repository *Repository
 }
 
-func NewHandler(repository recordRepository) *Handler {
+func NewHandler(repository *Repository) *Handler {
 	return &Handler{repository: repository}
 }
 
@@ -54,74 +31,6 @@ type upsertRecordRequest struct {
 func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Post("/api/v1/sources/{sourceID}/records", h.upsert)
 	r.Get("/api/v1/sources/{sourceID}/records", h.get)
-	r.Get("/api/v1/records/search", h.search)
-}
-
-type searchResponse struct {
-	Query   string         `json:"query"`
-	Limit   int            `json:"limit"`
-	Offset  int            `json:"offset"`
-	Results []SearchResult `json:"results"`
-}
-
-func (h *Handler) search(w http.ResponseWriter, r *http.Request) {
-	query := r.URL.Query()
-
-	params := SearchParams{
-		Query:       query.Get("q"),
-		SourceID:    query.Get("source_id"),
-		ContentType: query.Get("content_type"),
-	}
-
-	if strings.TrimSpace(params.Query) == "" {
-		writeError(w, http.StatusBadRequest, "search query is required")
-		return
-	}
-
-	if rawLimit := query.Get("limit"); rawLimit != "" {
-		limit, err := strconv.Atoi(rawLimit)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "limit must be a valid integer")
-			return
-		}
-		params.Limit = limit
-	}
-
-	if rawOffset := query.Get("offset"); rawOffset != "" {
-		offset, err := strconv.Atoi(rawOffset)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "offset must be a valid integer")
-			return
-		}
-		params.Offset = offset
-	}
-
-	if err := validateSearchParams(&params); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
-	defer cancel()
-
-	results, err := h.repository.Search(ctx, params)
-	if err != nil {
-		writeError(
-			w,
-			http.StatusInternalServerError,
-			"failed to search context records",
-		)
-		return
-	}
-
-	response := searchResponse{
-		Query:   params.Query,
-		Limit:   params.Limit,
-		Offset:  params.Offset,
-		Results: results,
-	}
-
-	writeJSON(w, http.StatusOK, response)
 }
 
 func (h *Handler) upsert(w http.ResponseWriter, r *http.Request) {
