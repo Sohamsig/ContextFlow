@@ -92,34 +92,38 @@ The implemented backend uses Go, Chi, pgx/pgxpool, and PostgreSQL. Database migr
 ContextFlow/
 |-- backend/
 |   |-- cmd/
-|   |   |-- server/
-|   |   |   |-- main.go
+|   |   `-- server/
+|   |       `-- main.go
 |   |-- internal/
-|   |   |   |-- api/
-|   |   |   |-- audit/
-|   |   |   |-- checkpoint/
-|   |   |   |-- config/
-|   |   |   |-- contextstore/
-|   |   |   |-- database/
-|   |   |   |-- engine/
-|   |   |   |-- governance/
-|   |   |   |-- pipeline/
-|   |   |   |-- records/
-|   |   |   |-- source/
-|   |   |   |-- sources/
+|   |   |-- config/
+|   |   |   `-- config.go
+|   |   |-- database/
+|   |   |   |-- migrations.go
+|   |   |   `-- postgres.go
+|   |   |-- records/
+|   |   |   |-- handler.go
+|   |   |   |-- handler_test.go
+|   |   |   |-- repository.go
+|   |   |   |-- search.go
+|   |   |   |-- search_integration_test.go
+|   |   |   `-- search_test.go
+|   |   `-- sources/
+|   |       |-- handler.go
+|   |       `-- repository.go
 |   |-- migrations/
-|   |-- tests/
+|   |   |-- 000001_create_sources_and_context_records.down.sql
+|   |   |-- 000001_create_sources_and_context_records.up.sql
+|   |   |-- 000002_add_context_search.down.sql
+|   |   `-- 000002_add_context_search.up.sql
 |   |-- go.mod
+|   `-- go.sum
 |-- docs/
 |-- .env.example
 |-- .gitignore
 |-- docker-compose.yml
 |-- LICENSE
-|-- README.md
+`-- README.md
 ```
-
-Some internal directories are scaffolding for planned components. The currently implemented packages are `config`, `database`, `records`, and `sources`.
-
 ## Getting Started
 
 ### Prerequisites
