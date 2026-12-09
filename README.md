@@ -210,7 +210,7 @@ The ContextFlow API exposes health, source management, context record, and retri
 | GET | `/api/v1/sources` | List sources |
 | GET | `/api/v1/sources/{sourceID}` | Get a source |
 | POST | `/api/v1/sources/{sourceID}/records` | Create or update a context record |
-| GET | `/api/v1/sources/{sourceID}/records` | Get records for a source |
+| GET | `/api/v1/sources/{sourceID}/records?external_id={externalID}` | Get a context record by external ID |
 | GET | `/api/v1/records/search` | Search context records by relevance |
 
 ### Health Check
@@ -306,14 +306,23 @@ The current configuration is for local development, not production deployment.
 
 ## Roadmap
 
-1. Verify backend and PostgreSQL integration.
-2. Add database migrations and automated tests.
-3. Define the context record and metadata model.
-4. Implement the first PostgreSQL source connector.
-5. Build reliable ingestion, retries, and checkpoints.
-6. Add permission-aware context retrieval.
-7. Build pipeline monitoring and a React dashboard.
-8. Introduce observability and deployment infrastructure as needed.
+### Completed
+
+- Backend foundation with Go, Chi, and PostgreSQL.
+- Database migrations and context record storage.
+- Context retrieval API with PostgreSQL full-text search.
+- Automated backend tests and GitHub Actions CI.
+- Retrieval documentation and API contracts.
+
+### Planned
+
+- External data-source connectors.
+- Reliable ingestion workers, retries, and checkpoints.
+- Permission-aware retrieval and enterprise RBAC.
+- Pipeline monitoring and React dashboard.
+- Metrics, distributed tracing, and deployment infrastructure.
+
+The completed items describe implemented capabilities. Planned items represent future development, not existing functionality.
 
 ## Contributing
 
