@@ -263,6 +263,42 @@ func TestRepositorySearchIntegration(t *testing.T) {
 			}
 		}
 	})
+	t.Run("combined filters return no results when filters match different records", func(t *testing.T) {
+		sourceResults, err := repo.Search(ctx, SearchParams{
+			Query:    token,
+			SourceID: sourceA,
+		})
+		if err != nil {
+			t.Fatalf("search by source before combining filters: %v", err)
+		}
+		if len(sourceResults) != 2 {
+			t.Fatalf("expected 2 source-filtered results, got %d", len(sourceResults))
+		}
+
+		contentTypeResults, err := repo.Search(ctx, SearchParams{
+			Query:       token,
+			ContentType: "note",
+		})
+		if err != nil {
+			t.Fatalf("search by content type before combining filters: %v", err)
+		}
+		if len(contentTypeResults) != 1 {
+			t.Fatalf("expected 1 content-type-filtered result, got %d", len(contentTypeResults))
+		}
+
+		results, err := repo.Search(ctx, SearchParams{
+			Query:       token,
+			SourceID:    sourceA,
+			ContentType: "note",
+		})
+		if err != nil {
+			t.Fatalf("search with disjoint combined filters: %v", err)
+		}
+
+		if len(results) != 0 {
+			t.Fatalf("expected 0 results for disjoint combined filters, got %d", len(results))
+		}
+	})
 	t.Run("pagination", func(t *testing.T) {
 		firstPage, err := repo.Search(ctx, SearchParams{
 			Query: token,
