@@ -1,4 +1,4 @@
-﻿# Context Retrieval API Specification
+# Context Retrieval API Specification
 
 
 
@@ -14,9 +14,9 @@ It builds on the existing Go, Chi, and PostgreSQL backend and defines how client
 
 
 
-**Status:** Proposed - M3.1
+**Status:** Implemented
 
-**Milestone:** Context Retrieval Engine
+**Milestone:** M3 - Context Retrieval Engine
 
 
 
@@ -226,120 +226,73 @@ Error responses must not expose database credentials, SQL statements, or interna
 
 ## 7. Search and Ranking Strategy
 
+The retrieval implementation uses PostgreSQL Full-Text Search.
 
+Implemented components:
 
-The initial retrieval implementation is planned to use PostgreSQL Full-Text Search.
+- `tsvector` generated column for searchable record content.
+- GIN index on the search vector.
+- `websearch_to_tsquery` to interpret search input.
+- `ts_rank` to calculate relevance scores.
+- PostgreSQL's `simple` text-search configuration.
 
+Search operates on the record's `content` field. Metadata is returned in matching records but is not included in the search query.
 
-
-Proposed components:
-
-
-
-- `tsvector` for indexed searchable content.
-
-- GIN index for efficient text search.
-
-- `websearch_to_tsquery` for interpreting user search input.
-
-- `ts_rank` for relevance scoring.
-
-
-
-The initial search configuration will use PostgreSQL's `simple` text-search configuration.
-
-
-
-Search will initially operate on the record's `content` field. Metadata search is outside the initial implementation scope.
-
-
+The relevance score is a ranking signal used to order results. It is not a probability or confidence percentage.
 
 ## 8. Pagination and Ordering
 
-
+The implemented pagination behavior is:
 
 - Default page size: 20 records.
-
 - Maximum page size: 100 records.
-
+- Minimum page size: 1 record.
 - Default offset: 0.
+- Negative offsets are rejected.
+- Results are ordered by relevance score descending.
+- Record ID ascending provides deterministic ordering when scores are equal.
 
-- Results will be ordered by relevance score.
+The API returns an empty `results` array when no records match.
 
-- A deterministic secondary ordering will be used when relevance scores are equal.
+## 9. Implementation Status
 
+The Context Retrieval Engine implementation includes:
 
+**Implemented:**
 
-## 9. Scope of M3.1
-
-
-
-This milestone establishes the API contract only.
-
-
-
-**Included:**
-
-- Endpoint definition.
-
-- Query parameter definitions.
-
-- Validation rules.
-
-- Response schema.
-
-- Error response structure.
-
-- Pagination behavior.
-
-- Proposed search architecture.
-
-
-
-**Not included:**
-
-- Database migrations.
-
-- PostgreSQL search indexes.
-
-- Retrieval SQL queries.
-
-- Repository implementation.
-
+- API endpoint and request contract.
+- Query parameter validation.
+- PostgreSQL full-text search migration.
+- Generated search vector and GIN index.
+- Repository search implementation.
+- Relevance ranking and filtering.
+- Pagination and deterministic ordering.
 - HTTP search handler.
+- Integration and reliability tests.
+- Automated CI checks.
 
-- Search performance optimization.
+**Outside the current retrieval scope:**
 
+- Searching record metadata.
+- Semantic or vector search.
+- Permission-aware retrieval and enterprise RBAC.
+- External data-source connectors.
+- Ingestion pipelines and background workers.
 
-
-These will be implemented in subsequent M3 milestones.
-
-
+These capabilities should not be considered implemented by the current retrieval engine.
 
 ## 10. Implementation Roadmap
 
-
-
-| Milestone | Deliverable |
-
-|---|---|
-
-| M3.1 | Retrieval API design and contracts |
-
-| M3.2 | PostgreSQL full-text search migration |
-
-| M3.3 | Context retrieval repository |
-
-| M3.4 | Context search API handler |
-
-| M3.5 | Retrieval testing and reliability |
-
-| M3.6 | Documentation and release |
-
-
+| Milestone | Deliverable | Status |
+|---|---|---|
+| M3.1 | Retrieval API design and contracts | Completed |
+| M3.2 | PostgreSQL full-text search migration | Completed |
+| M3.3 | Context retrieval repository | Completed |
+| M3.4 | Context search API handler | Completed |
+| M3.5 | Retrieval testing and reliability | Completed |
+| M3.6 | Documentation and release | In progress |
+| M3.7 | GitHub Actions CI and branch protection | Completed |
 
 ---
-
-
 
 **Design principle:** Define the retrieval contract first, then implement the storage, ranking, and API layers independently.

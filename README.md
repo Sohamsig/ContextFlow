@@ -6,7 +6,7 @@ Connect your data. Govern your knowledge. Power your AI.
 
 ContextFlow aims to connect enterprise data sources, ingest and organize information, enforce access policies, and provide reliable context to AI applications.
 
-> **Project status:** Early development. The backend foundation is being implemented.
+> **Project status:** Backend foundation, context data storage, and PostgreSQL full-text retrieval are implemented. Connectors, ingestion pipelines, governance, and frontend capabilities remain future work.
 
 ## Vision
 
@@ -49,22 +49,29 @@ Context Retrieval API
 AI Applications and Agents
 ```
 
-### Current backend foundation
+### Implemented backend foundation
 
 ```text
-Go HTTP API (Chi)
-        |
-        v
-Configuration Layer
-        |
-        v
-PostgreSQL Connection Pool (pgx)
-        |
-        v
-PostgreSQL 17
+AI Applications and Agents
+          |
+          v
+     Go HTTP API (Chi)
+          |
+          v
+  Source and Record APIs
+          |
+          v
+ Context Retrieval Repository
+          |
+          v
+ PostgreSQL Full-Text Search
+   (tsvector + GIN + ts_rank)
+          |
+          v
+      PostgreSQL 17
 ```
 
-The initial implementation uses a modular Go backend and PostgreSQL.
+The implemented backend uses Go, Chi, pgx/pgxpool, and PostgreSQL. Database migrations run during API startup. Context retrieval supports ranked full-text search, source and content-type filters, and pagination.
 
 ## Technology Stack
 
@@ -83,23 +90,35 @@ The initial implementation uses a modular Go backend and PostgreSQL.
 
 ```text
 ContextFlow/
-├── backend/
-│   ├── cmd/
-│   │   └── server/
-│   │       └── main.go
-│   ├── internal/
-│   │   ├── config/
-│   │   └── database/
-│   └── go.mod
-├── deployments/
-├── docs/
-├── frontend/
-├── .env.example
-├── .gitignore
-├── docker-compose.yml
-├── LICENSE
-└── README.md
+|-- backend/
+|   |-- cmd/
+|   |   |-- server/
+|   |   |   |-- main.go
+|   |-- internal/
+|   |   |   |-- api/
+|   |   |   |-- audit/
+|   |   |   |-- checkpoint/
+|   |   |   |-- config/
+|   |   |   |-- contextstore/
+|   |   |   |-- database/
+|   |   |   |-- engine/
+|   |   |   |-- governance/
+|   |   |   |-- pipeline/
+|   |   |   |-- records/
+|   |   |   |-- source/
+|   |   |   |-- sources/
+|   |-- migrations/
+|   |-- tests/
+|   |-- go.mod
+|-- docs/
+|-- .env.example
+|-- .gitignore
+|-- docker-compose.yml
+|-- LICENSE
+|-- README.md
 ```
+
+Some internal directories are scaffolding for planned components. The currently implemented packages are `config`, `database`, `records`, and `sources`.
 
 ## Getting Started
 
@@ -149,7 +168,7 @@ Set `DATABASE_URL` in the PowerShell terminal where you will run the API.
 Replace `YOUR_PASSWORD` with the same password configured in `.env`.
 
 ```powershell
-$env:DATABASE_URL = "postgres://contextflow:YOUR_PASSWORD@127.0.0.1:5432/contextflow?sslmode=disable"
+$env:DATABASE_URL = "postgres://contextflow:YOUR_PASSWORD@127.0.0.1:55432/contextflow?sslmode=disable"
 ```
 
 The current Go configuration reads `DATABASE_URL` from the process environment. It does not automatically load `.env`.
@@ -161,14 +180,14 @@ Set-Location .\backend
 go run .\cmd\server
 ```
 
-The server is configured to listen on port `8080`.
+The server listens on port `8081`.
 
 ### 6. Check API health
 
 Open another PowerShell terminal:
 
 ```powershell
-Invoke-RestMethod http://localhost:8080/api/v1/health
+Invoke-RestMethod http://localhost:8081/api/v1/health
 ```
 
 The health endpoint reports:
@@ -182,13 +201,27 @@ The endpoint returns HTTP 200 when the database is reachable and HTTP 503 when t
 
 ## API
 
+The ContextFlow API exposes health, source management, context record, and retrieval endpoints.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/v1/health` | Check API and database health |
+| POST | `/api/v1/sources` | Create a source |
+| GET | `/api/v1/sources` | List sources |
+| GET | `/api/v1/sources/{sourceID}` | Get a source |
+| POST | `/api/v1/sources/{sourceID}/records` | Create or update a context record |
+| GET | `/api/v1/sources/{sourceID}/records?external_id={externalID}` | Get a context record by external ID |
+| GET | `/api/v1/records/search` | Search context records by relevance |
+
 ### Health Check
 
 `GET /api/v1/health`
 
-The health endpoint checks PostgreSQL connectivity using the configured connection pool.
+Checks PostgreSQL connectivity using the configured connection pool.
 
-Example response when healthy:
+Returns HTTP `200 OK` when the database is reachable and HTTP `503 Service Unavailable` when the database check fails.
+
+Example healthy response:
 
 ```json
 {
@@ -201,6 +234,32 @@ Example response when healthy:
 ```
 
 The timestamp above is illustrative.
+
+### Context Search
+
+`GET /api/v1/records/search`
+
+Searches record content using PostgreSQL full-text search and returns relevance-ranked results.
+
+Query parameters:
+
+| Parameter | Required | Default | Description |
+|---|---|---|---|
+| `q` | Yes | — | Search query; cannot be empty |
+| `source_id` | No | — | Filter by source UUID |
+| `content_type` | No | — | Filter by content type (maximum 100 Unicode code points) |
+| `limit` | No | `20` | Result count, from 1 to 100 |
+| `offset` | No | `0` | Number of results to skip; must be non-negative |
+
+Example PowerShell request:
+
+```powershell
+Invoke-RestMethod -Uri "http://localhost:8081/api/v1/records/search?q=payment+gateway&limit=20&offset=0"
+```
+
+Search results are ordered by relevance score descending, with record ID ascending as a deterministic tie-breaker. The score is a ranking signal, not a probability.
+
+See [Context Retrieval API](docs/context-retrieval-api.md) for the full request contract, response schema, validation rules, and search implementation details.
 
 ## Engineering Principles
 
@@ -226,11 +285,11 @@ These are engineering goals; the complete ingestion and recovery mechanisms are 
 | Chi HTTP router | Implemented |
 | Health endpoint | Implemented |
 | PostgreSQL Docker service | Configured |
-| Automated tests | Pending |
-| Database migrations | Planned |
+| Automated tests | Implemented |
+| Database migrations | Implemented |
 | Data connector framework | Planned |
 | Ingestion workers and checkpoints | Planned |
-| Context retrieval API | Planned |
+| Context retrieval API | Implemented |
 | Governance and RBAC | Planned |
 | React dashboard | Planned |
 | Metrics and distributed tracing | Planned |
@@ -247,14 +306,23 @@ The current configuration is for local development, not production deployment.
 
 ## Roadmap
 
-1. Verify backend and PostgreSQL integration.
-2. Add database migrations and automated tests.
-3. Define the context record and metadata model.
-4. Implement the first PostgreSQL source connector.
-5. Build reliable ingestion, retries, and checkpoints.
-6. Add permission-aware context retrieval.
-7. Build pipeline monitoring and a React dashboard.
-8. Introduce observability and deployment infrastructure as needed.
+### Completed
+
+- Backend foundation with Go, Chi, and PostgreSQL.
+- Database migrations and context record storage.
+- Context retrieval API with PostgreSQL full-text search.
+- Automated backend tests and GitHub Actions CI.
+- Retrieval documentation and API contracts.
+
+### Planned
+
+- External data-source connectors.
+- Reliable ingestion workers, retries, and checkpoints.
+- Permission-aware retrieval and enterprise RBAC.
+- Pipeline monitoring and React dashboard.
+- Metrics, distributed tracing, and deployment infrastructure.
+
+The completed items describe implemented capabilities. Planned items represent future development, not existing functionality.
 
 ## Contributing
 
