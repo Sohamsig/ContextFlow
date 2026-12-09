@@ -288,6 +288,43 @@ func TestSearchHandlerReturnsResultsAndFilters(t *testing.T) {
 	}
 }
 
+func TestSearchHandlerReturnsEmptyArrayWhenNoResults(t *testing.T) {
+	repo := &fakeRecordRepository{
+		searchResults: nil,
+	}
+
+	request := httptest.NewRequest(
+		http.MethodGet,
+		"/api/v1/records/search?q=payment",
+		nil,
+	)
+
+	response := httptest.NewRecorder()
+
+	newTestRouterWithRepository(repo).ServeHTTP(response, request)
+
+	if response.Code != http.StatusOK {
+		t.Fatalf(
+			"expected status 200, got %d: %s",
+			response.Code,
+			response.Body.String(),
+		)
+	}
+
+	var body map[string]json.RawMessage
+
+	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode search response: %v", err)
+	}
+
+	if string(body["results"]) != "[]" {
+		t.Errorf(
+			"expected results to be [], got %s",
+			body["results"],
+		)
+	}
+}
+
 func TestUpsertRejectsInvalidRequests(t *testing.T) {
 	tests := []struct {
 		name       string

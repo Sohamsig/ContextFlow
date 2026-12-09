@@ -120,6 +120,10 @@ func (h *Handler) search(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if results == nil {
+		results = make([]SearchResult, 0)
+	}
+
 	response := searchResponse{
 		Query:   params.Query,
 		Limit:   params.Limit,

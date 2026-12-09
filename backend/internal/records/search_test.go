@@ -54,6 +54,22 @@ func TestValidateSearchParams(t *testing.T) {
 			wantErr: true,
 		},
 		{
+			name: "unicode content type at maximum length",
+			params: SearchParams{
+				Query:       "payment",
+				ContentType: strings.Repeat("\u754c", 100),
+			},
+			wantLimit: defaultSearchLimit,
+		},
+		{
+			name: "unicode content type exceeds maximum length",
+			params: SearchParams{
+				Query:       "payment",
+				ContentType: strings.Repeat("\u754c", 101),
+			},
+			wantErr: true,
+		},
+		{
 			name: "minimum valid limit",
 			params: SearchParams{
 				Query: "payment",
